@@ -1,0 +1,46 @@
+name: Build music player
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install tools
+        run: pip install pygame pyinstaller
+
+      - name: Build Windows exe
+        if: runner.os == 'Windows'
+        run: pyinstaller --onefile --windowed music_player.py
+
+      - name: Build Mac app
+        if: runner.os == 'macOS'
+        run: |
+          pyinstaller --windowed music_player.py
+          cd dist
+          ditto -c -k --keepParent music_player.app music_player-mac.zip
+
+      - name: Save Windows exe
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: music-player-windows
+          path: dist/music_player.exe
+
+      - name: Save Mac app
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: music-player-mac
+          path: dist/music_player-mac.zip
