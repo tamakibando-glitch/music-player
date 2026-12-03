@@ -99,19 +99,18 @@ def previous_song():
 
 
 def make_button(parent, text, color, command, width=9):
-    return tk.Button(
+    button = tk.Label(
         parent,
         text=text,
-        command=command,
         width=width,
         bg=color,
         fg=DARK,
-        activebackground=TEXT,
         font=("Arial", 10, "bold"),
-        relief="flat",
         cursor="hand2",
-        pady=6,
+        pady=8,
     )
+    button.bind("<Button-1>", lambda event: command())
+    return button
 
 
 window = tk.Tk()
@@ -152,7 +151,7 @@ list_buttons = tk.Frame(window, bg=BG)
 list_buttons.pack(pady=10)
 
 make_button(list_buttons, "+ Add Songs", BLUE, add_songs, 14).grid(row=0, column=0, padx=6)
-make_button(list_buttons, "- Remove Song", PANEL, remove_song, 14).grid(row=0, column=1, padx=6)
+make_button(list_buttons, "- Remove Song", "gray70", remove_song, 14).grid(row=0, column=1, padx=6)
 
 controls = tk.Frame(window, bg=BG)
 controls.pack(pady=15)
