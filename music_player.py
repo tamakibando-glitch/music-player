@@ -10,6 +10,15 @@ songs = []
 current = 0
 paused = False
 
+BG = "gray12"
+PANEL = "gray22"
+TEXT = "gray90"
+BLUE = "light sky blue"
+GREEN = "pale green"
+YELLOW = "light goldenrod"
+RED = "light coral"
+DARK = "black"
+
 
 def add_songs():
     files = filedialog.askopenfilenames(
@@ -18,7 +27,24 @@ def add_songs():
     )
     for f in files:
         songs.append(f)
-        playlist_box.insert(tk.END, os.path.basename(f))
+        playlist_box.insert(tk.END, "  " + os.path.basename(f))
+
+
+def remove_song():
+    global current
+    selected = playlist_box.curselection()
+    if not selected:
+        status_label.config(text="Click a song to remove first")
+        return
+    index = selected[0]
+    if index == current:
+        stop()
+    elif index < current:
+        current -= 1
+    songs.pop(index)
+    playlist_box.delete(index)
+    if current >= len(songs):
+        current = 0
 
 
 def play_song(index):
@@ -72,25 +98,69 @@ def previous_song():
         play_song((current - 1) % len(songs))
 
 
+def make_button(parent, text, color, command, width=9):
+    return tk.Button(
+        parent,
+        text=text,
+        command=command,
+        width=width,
+        bg=color,
+        fg=DARK,
+        activebackground=TEXT,
+        font=("Arial", 10, "bold"),
+        relief="flat",
+        cursor="hand2",
+        pady=6,
+    )
+
+
 window = tk.Tk()
 window.title("My Music Player")
-window.geometry("400x420")
+window.geometry("460x540")
+window.configure(bg=BG)
+window.resizable(False, False)
 
-status_label = tk.Label(window, text="Add some songs to start", font=("Arial", 12))
-status_label.pack(pady=10)
+title_label = tk.Label(window, text="My Music Player", font=("Arial", 20, "bold"), bg=BG, fg=BLUE)
+title_label.pack(pady=(18, 4))
 
-playlist_box = tk.Listbox(window, width=50, height=12)
-playlist_box.pack(padx=10, pady=5)
+status_label = tk.Label(
+    window,
+    text="Add some songs to start",
+    font=("Arial", 11),
+    bg=BG,
+    fg=TEXT,
+    wraplength=400,
+)
+status_label.pack(pady=(0, 10))
 
-tk.Button(window, text="Add Songs", command=add_songs).pack(pady=5)
+playlist_box = tk.Listbox(
+    window,
+    width=48,
+    height=12,
+    bg=PANEL,
+    fg=TEXT,
+    font=("Arial", 11),
+    selectbackground=BLUE,
+    selectforeground=DARK,
+    borderwidth=0,
+    highlightthickness=0,
+    activestyle="none",
+)
+playlist_box.pack(padx=20, pady=5)
 
-controls = tk.Frame(window)
-controls.pack(pady=10)
+list_buttons = tk.Frame(window, bg=BG)
+list_buttons.pack(pady=10)
 
-tk.Button(controls, text="Previous", width=8, command=previous_song).grid(row=0, column=0, padx=3)
-tk.Button(controls, text="Play", width=8, command=play).grid(row=0, column=1, padx=3)
-tk.Button(controls, text="Pause", width=8, command=pause).grid(row=0, column=2, padx=3)
-tk.Button(controls, text="Stop", width=8, command=stop).grid(row=0, column=3, padx=3)
-tk.Button(controls, text="Next", width=8, command=next_song).grid(row=0, column=4, padx=3)
+make_button(list_buttons, "+ Add Songs", BLUE, add_songs, 14).grid(row=0, column=0, padx=6)
+make_button(list_buttons, "- Remove Song", PANEL, remove_song, 14).grid(row=0, column=1, padx=6)
+
+controls = tk.Frame(window, bg=BG)
+controls.pack(pady=15)
+
+make_button(controls, "<< Prev", BLUE, previous_song, 7).grid(row=0, column=0, padx=4)
+make_button(controls, "Play", GREEN, play, 7).grid(row=0, column=1, padx=4)
+make_button(controls, "Pause", YELLOW, pause, 7).grid(row=0, column=2, padx=4)
+make_button(controls, "Stop", RED, stop, 7).grid(row=0, column=3, padx=4)
+make_button(controls, "Next >>", BLUE, next_song, 7).grid(row=0, column=4, padx=4)
 
 window.mainloop()
