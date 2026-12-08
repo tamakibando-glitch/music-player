@@ -1,165 +1,101 @@
+import cv2
+import numpy as np
+import time
 import os
-import tkinter as tk
-from tkinter import filedialog
+import sys
+from ffpyplayer.player import MediaPlayer
+VIDEO_FILE = 'instruction.mp4'
+FADE_SECONDS = 2
+GONE_SECONDS = 5
+SCREEN_W, SCREEN_H = (480, 720)
 
-import pygame
+def resource_path(name):
+    if getattr(sys, 'frozen', False):
+        base = os.path.dirname(sys.executable)
+    else:
+        base = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(base, name)
 
-pygame.mixer.init()
+def choose_camera():
+    print('Which camera do you want to use?')
+    print('  1 = Laptop webcam')
+    print('  2 = USB camera')
+    choice = input('Type 1 or 2 and press Enter: ').strip()
+    index = 1 if choice == '2' else 0
+    camera = cv2.VideoCapture(index)
+    if not camera.isOpened():
+        print('Could not open that camera. Check it is connected and try again.')
+        sys.exit()
+    return camera
 
-songs = []
-current = 0
-paused = False
-
-BG = "gray12"
-PANEL = "gray22"
-TEXT = "gray90"
-BLUE = "light sky blue"
-GREEN = "pale green"
-YELLOW = "light goldenrod"
-RED = "light coral"
-DARK = "black"
-
-
-def add_songs():
-    files = filedialog.askopenfilenames(
-        title="Choose songs",
-        filetypes=[("Music files", "*.mp3 *.wav *.ogg")],
-    )
-    for f in files:
-        songs.append(f)
-        playlist_box.insert(tk.END, "  " + os.path.basename(f))
-
-
-def remove_song():
-    global current
-    selected = playlist_box.curselection()
-    if not selected:
-        status_label.config(text="Click a song to remove first")
-        return
-    index = selected[0]
-    if index == current:
-        stop()
-    elif index < current:
-        current -= 1
-    songs.pop(index)
-    playlist_box.delete(index)
-    if current >= len(songs):
-        current = 0
-
-
-def play_song(index):
-    global current, paused
-    current = index
-    pygame.mixer.music.load(songs[current])
-    pygame.mixer.music.play()
-    paused = False
-
-    playlist_box.selection_clear(0, tk.END)
-    playlist_box.selection_set(current)
-    status_label.config(text="Playing: " + os.path.basename(songs[current]))
-
-
-def play():
-    global paused
-    if not songs:
-        status_label.config(text="Add some songs first!")
-        return
-    if paused:
-        pygame.mixer.music.unpause()
-        paused = False
-        status_label.config(text="Playing: " + os.path.basename(songs[current]))
-        return
-    selected = playlist_box.curselection()
-    play_song(selected[0] if selected else current)
-
-
-def pause():
-    global paused
-    if songs and pygame.mixer.music.get_busy():
-        pygame.mixer.music.pause()
-        paused = True
-        status_label.config(text="Paused")
-
-
-def stop():
-    global paused
-    pygame.mixer.music.stop()
-    paused = False
-    status_label.config(text="Stopped")
-
-
-def next_song():
-    if songs:
-        play_song((current + 1) % len(songs))
-
-
-def previous_song():
-    if songs:
-        play_song((current - 1) % len(songs))
-
-
-def make_button(parent, text, color, command, width=9):
-    button = tk.Label(
-        parent,
-        text=text,
-        width=width,
-        bg=color,
-        fg=DARK,
-        font=("Arial", 10, "bold"),
-        cursor="hand2",
-        pady=8,
-    )
-    button.bind("<Button-1>", lambda event: command())
-    return button
-
-
-window = tk.Tk()
-window.title("My Music Player")
-window.geometry("460x540")
-window.configure(bg=BG)
-window.resizable(False, False)
-
-title_label = tk.Label(window, text="My Music Player", font=("Arial", 20, "bold"), bg=BG, fg=BLUE)
-title_label.pack(pady=(18, 4))
-
-status_label = tk.Label(
-    window,
-    text="Add some songs to start",
-    font=("Arial", 11),
-    bg=BG,
-    fg=TEXT,
-    wraplength=400,
-)
-status_label.pack(pady=(0, 10))
-
-playlist_box = tk.Listbox(
-    window,
-    width=48,
-    height=12,
-    bg=PANEL,
-    fg=TEXT,
-    font=("Arial", 11),
-    selectbackground=BLUE,
-    selectforeground=DARK,
-    borderwidth=0,
-    highlightthickness=0,
-    activestyle="none",
-)
-playlist_box.pack(padx=20, pady=5)
-
-list_buttons = tk.Frame(window, bg=BG)
-list_buttons.pack(pady=10)
-
-make_button(list_buttons, "+ Add Songs", BLUE, add_songs, 14).grid(row=0, column=0, padx=6)
-make_button(list_buttons, "- Remove Song", "gray70", remove_song, 14).grid(row=0, column=1, padx=6)
-
-controls = tk.Frame(window, bg=BG)
-controls.pack(pady=15)
-
-make_button(controls, "<< Prev", BLUE, previous_song, 7).grid(row=0, column=0, padx=4)
-make_button(controls, "Play", GREEN, play, 7).grid(row=0, column=1, padx=4)
-make_button(controls, "Pause", YELLOW, pause, 7).grid(row=0, column=2, padx=4)
-make_button(controls, "Stop", RED, stop, 7).grid(row=0, column=3, padx=4)
-make_button(controls, "Next >>", BLUE, next_song, 7).grid(row=0, column=4, padx=4)
-
-window.mainloop()
+def main():
+    video_path = resource_path(VIDEO_FILE)
+    if not os.path.exists(video_path):
+        print('Video not found:', video_path)
+        sys.exit()
+    camera = choose_camera()
+    face_finder = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+    state = 'idle'
+    player = None
+    last_frame = None
+    start_time = 0
+    last_seen = 0
+    print('Running. Press Q in the window to quit.')
+    while True:
+        ok, cam_frame = camera.read()
+        if not ok:
+            print('Camera problem.')
+            break
+        gray = cv2.cvtColor(cam_frame, cv2.COLOR_BGR2GRAY)
+        faces = face_finder.detectMultiScale(gray, 1.3, 5, minSize=(80, 80))
+        person_here = len(faces) > 0
+        screen = np.zeros((SCREEN_H, SCREEN_W, 3), dtype=np.uint8)
+        if state == 'idle':
+            if person_here:
+                player = MediaPlayer(video_path)
+                player.set_volume(0)
+                start_time = time.time()
+                state = 'fade_in'
+        elif state in ('fade_in', 'playing'):
+            frame, status = player.get_frame()
+            if status == 'eof':
+                player.close_player()
+                state = 'fade_out'
+                start_time = time.time()
+            else:
+                if frame is not None:
+                    image, _ = frame
+                    w, h = image.get_size()
+                    pixels = np.frombuffer(image.to_bytearray()[0], dtype=np.uint8)
+                    pixels = pixels.reshape(h, w, 3)
+                    pixels = cv2.cvtColor(pixels, cv2.COLOR_RGB2BGR)
+                    last_frame = cv2.resize(pixels, (SCREEN_W, SCREEN_H))
+                alpha = 1.0
+                if state == 'fade_in':
+                    alpha = (time.time() - start_time) / FADE_SECONDS
+                    if alpha >= 1:
+                        alpha = 1.0
+                        state = 'playing'
+                player.set_volume(alpha)
+                if last_frame is not None:
+                    screen = cv2.convertScaleAbs(last_frame, alpha=alpha)
+        elif state == 'fade_out':
+            alpha = 1 - (time.time() - start_time) / FADE_SECONDS
+            if alpha <= 0:
+                state = 'wait'
+                last_seen = time.time()
+            else:
+                screen = cv2.convertScaleAbs(last_frame, alpha=alpha)
+        elif state == 'wait':
+            if person_here:
+                last_seen = time.time()
+            elif time.time() - last_seen > GONE_SECONDS:
+                state = 'idle'
+        cv2.imshow('Smoothie Lab', screen)
+        if cv2.waitKey(10) & 255 == ord('q'):
+            break
+    if player is not None:
+        player.close_player()
+    camera.release()
+    cv2.destroyAllWindows()
+main()
